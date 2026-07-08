@@ -42,7 +42,7 @@ Use `sample-invoice.pdf` included in this repo to test the parser.
 Try it live on Vercel:  
 **https://smart-pdf-invoice-parser-app.vercel.app**
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/YOUR_USERNAME/smart-pdf-invoice-parser)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/MahmoudAshraf55/smart-pdf-invoice-parser)
 
 ## License
 
