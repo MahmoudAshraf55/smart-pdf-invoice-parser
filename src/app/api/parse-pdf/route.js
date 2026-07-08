@@ -27,11 +27,17 @@ export async function POST(request) {
 
     let text
     try {
-      const { PDFParse } = await import('pdf-parse')
-      const parser = new PDFParse({ data: buffer })
-      const result = await parser.getText()
-      text = result.text
-      await parser.destroy()
+      if (typeof DOMMatrix === 'undefined') {
+        const DOMMatrixModule = await import('dommatrix')
+        globalThis.DOMMatrix = DOMMatrixModule.default || DOMMatrixModule
+      }
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      await import('pdfjs-dist/legacy/build/pdf.worker.mjs')
+      const pdf = await pdfjs.getDocument({
+        data: new Uint8Array(buffer),
+        verbosity: 0,
+      }).promise
+      text = await extractTextFromPdf(pdf)
     } catch {
       return NextResponse.json({ error: READ_ERROR }, { status: 400 })
     }
@@ -46,6 +52,40 @@ export async function POST(request) {
   } catch {
     return NextResponse.json({ error: READ_ERROR }, { status: 400 })
   }
+}
+
+async function extractTextFromPdf(pdf) {
+  let fullText = ''
+
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum)
+    const content = await page.getTextContent()
+
+    // Group text items by their y-coordinate to reconstruct lines.
+    const rows = new Map()
+    for (const item of content.items) {
+      if (!('str' in item)) continue
+      const y = Math.round(item.transform[5] * 10) / 10
+      if (!rows.has(y)) rows.set(y, [])
+      rows.get(y).push(item)
+    }
+
+    const sortedRows = Array.from(rows.entries())
+      .sort((a, b) => b[0] - a[0])
+      .map(([, items]) =>
+        items
+          .sort((a, b) => a.transform[4] - b.transform[4])
+          .map((item) => item.str)
+          .join(' ')
+          .trim(),
+      )
+      .filter(Boolean)
+
+    fullText += sortedRows.join('\n') + '\n'
+    page.cleanup()
+  }
+
+  return fullText
 }
 
 function parseInvoiceText(text) {
